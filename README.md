@@ -7,7 +7,7 @@
   <p><strong>A review board for analytical models and score systems: evidence, risk, fairness and responsible approval.</strong></p>
 
   <p>
-    <a href="https://riskshield.vercel.app"><strong>Live Demo</strong></a> •
+    <a href="https://barujafe1.github.io/RiskShield/"><strong>Live Demo</strong></a> •
     <a href="#1-visão-geral--overview">PT-BR / English Overview</a> •
     <a href="#-product-preview">Preview</a> •
     <a href="#-screenshots">Screenshots</a> •
@@ -18,8 +18,8 @@
   </p>
 
   <p>
-    <a href="https://riskshield.vercel.app">
-      <img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-riskshield.vercel.app-d4a017?style=for-the-badge" />
+    <a href="https://barujafe1.github.io/RiskShield/">
+      <img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-d4a017?style=for-the-badge" />
     </a>
   </p>
 
@@ -318,8 +318,8 @@ Board decision (traffic light + audit id)
 
 ### Live Demo (produção)
 Abra o board publicado:
-- App: [https://riskshield.vercel.app](https://riskshield.vercel.app)
-- API health: [https://riskshield-api.vercel.app/health](https://riskshield-api.vercel.app/health)
+- Live Demo: [https://barujafe1.github.io/RiskShield/](https://barujafe1.github.io/RiskShield/)
+- API health (opcional, quando deployada): [https://riskshield-api.vercel.app/health](https://riskshield-api.vercel.app/health)
 
 ### Pré-requisitos (local)
 - **Node.js** v20 ou superior.
