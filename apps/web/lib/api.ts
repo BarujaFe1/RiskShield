@@ -6,52 +6,64 @@ import type {
   ScoreCase,
   ScoreCaseId,
 } from "@/types";
+import {
+  buildModelCardLocal,
+  evaluateLocal,
+  listCases,
+  loadDemoSummary,
+  submitApprovalLocal,
+} from "@/lib/demo-engine";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export function getApiUrl() {
-  return API_URL;
+  return API_URL || "client://demo-engine (offline-capable Live Demo)";
+}
+
+async function tryApi<T>(path: string, init?: RequestInit): Promise<T | null> {
+  if (!API_URL) return null;
+  try {
+    const res = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchCases(): Promise<ScoreCase[]> {
-  const res = await fetch(`${API_URL}/api/cases`, { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to load score cases");
-  const body = await res.json();
-  return body.cases;
+  const remote = await tryApi<{ cases: ScoreCase[] }>("/api/cases");
+  if (remote?.cases?.length) return remote.cases;
+  return listCases();
 }
 
 export async function fetchDemo(caseId: ScoreCaseId): Promise<DemoSummary> {
-  const res = await fetch(
-    `${API_URL}/api/demo?case_id=${encodeURIComponent(caseId)}`,
-    { cache: "no-store" },
+  const remote = await tryApi<DemoSummary>(
+    `/api/demo?case_id=${encodeURIComponent(caseId)}`,
   );
-  if (!res.ok) throw new Error("Failed to load demo dataset summary");
-  return res.json();
+  if (remote) return remote;
+  return loadDemoSummary(caseId);
 }
 
 export async function runEvaluate(
   caseId: ScoreCaseId,
   threshold = 0.5,
 ): Promise<EvaluateResponse> {
-  const res = await fetch(`${API_URL}/api/evaluate`, {
+  const remote = await tryApi<EvaluateResponse>("/api/evaluate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ case_id: caseId, threshold }),
   });
-  if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(detail || "Evaluate request failed");
-  }
-  return res.json();
+  if (remote) return remote;
+  return evaluateLocal(caseId, threshold);
 }
 
 export async function fetchModelCard(caseId: ScoreCaseId): Promise<ModelCardResponse> {
-  const res = await fetch(
-    `${API_URL}/api/model-card?case_id=${encodeURIComponent(caseId)}`,
-    { cache: "no-store" },
+  const remote = await tryApi<ModelCardResponse>(
+    `/api/model-card?case_id=${encodeURIComponent(caseId)}`,
   );
-  if (!res.ok) throw new Error("Failed to load model card");
-  return res.json();
+  if (remote) return remote;
+  return buildModelCardLocal(caseId);
 }
 
 export async function submitApproval(body: {
@@ -61,14 +73,11 @@ export async function submitApproval(body: {
   conditions?: string[];
   residual_risk_notes?: string;
 }): Promise<ApprovalResponse> {
-  const res = await fetch(`${API_URL}/api/approve`, {
+  const remote = await tryApi<ApprovalResponse>("/api/approve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(detail || "Approval request failed");
-  }
-  return res.json();
+  if (remote) return remote;
+  return submitApprovalLocal(body);
 }

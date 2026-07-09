@@ -53,3 +53,8 @@ temp/
 # Uploaded user data (keep seed only)
 data/uploads/*
 !data/uploads/.gitkeep
+.vercel
+.env*
+
+apps/web/out/
+

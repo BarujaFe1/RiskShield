@@ -52,9 +52,11 @@ O projeto foi desenvolvido por **Felipe Alirio Baruja** como peça de portfólio
 > **Revisão humana é obrigatória.** Ele **não automatiza** crédito, lending nem decisões de risco real sobre indivíduos.
 
 ### Live Demo
-- **App:** [https://riskshield.vercel.app](https://riskshield.vercel.app)
-- **API:** [https://riskshield-api.vercel.app](https://riskshield-api.vercel.app)
+- **Live Demo (GitHub Pages):** [https://barujafe1.github.io/RiskShield/](https://barujafe1.github.io/RiskShield/)
+- **Vercel (quando o quota diário permitir):** [https://riskshield.vercel.app](https://riskshield.vercel.app)
+- **API opcional:** [https://riskshield-api.vercel.app](https://riskshield-api.vercel.app) — o board também roda 100% no browser (engine client-side) se a API estiver indisponível
 - **Scores demo:** Credit Default + Customer Churn Risk (sintéticos)
+- **Regra de linguagem:** revisão humana obrigatória; sem automação de crédito/risco real
 
 ---
 
