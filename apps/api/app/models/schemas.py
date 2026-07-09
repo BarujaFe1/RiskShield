@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class EvaluateRequest(BaseModel):
+    case_id: Literal["credit_default", "churn_risk"] = "credit_default"
     threshold: float = Field(0.5, ge=0.05, le=0.95)
     subgroup: str | None = Field(
         default=None,
@@ -56,6 +57,7 @@ class RiskItem(BaseModel):
 
 
 class EvaluateResponse(BaseModel):
+    case_id: str
     model_name: str
     threshold: float
     global_metrics: MetricBundle
@@ -65,11 +67,15 @@ class EvaluateResponse(BaseModel):
     risk_register: list[RiskItem]
     readiness_checklist: list[str]
     limitations: list[str]
-    recommendation: Literal["approve", "approve_with_conditions", "reject", "needs_more_evidence"]
+    recommendation: Literal[
+        "approve", "approve_with_conditions", "reject", "needs_more_evidence"
+    ]
+    human_review_required: bool = True
     disclaimer: str
 
 
 class ModelCardResponse(BaseModel):
+    case_id: str
     title: str
     owner: str
     intended_use: str
@@ -79,17 +85,22 @@ class ModelCardResponse(BaseModel):
     fairness_summary: str
     limitations: list[str]
     monitoring_plan: list[str]
+    human_review_required: bool = True
     markdown: str
 
 
 class ApprovalRequest(BaseModel):
-    decision: Literal["approve", "approve_with_conditions", "reject", "needs_more_evidence"]
+    case_id: Literal["credit_default", "churn_risk"] = "credit_default"
+    decision: Literal[
+        "approve", "approve_with_conditions", "reject", "needs_more_evidence"
+    ]
     reviewer: str = "portfolio-reviewer"
     conditions: list[str] = Field(default_factory=list)
     residual_risk_notes: str = ""
 
 
 class ApprovalResponse(BaseModel):
+    case_id: str
     decision: str
     reviewer: str
     conditions: list[str]
@@ -97,3 +108,4 @@ class ApprovalResponse(BaseModel):
     audit_id: str
     message: str
     traffic_light: Literal["green", "amber", "red"]
+    human_review_required: bool = True

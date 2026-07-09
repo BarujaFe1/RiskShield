@@ -57,7 +57,51 @@ def write_demo_csv() -> None:
             f"{late},{util:.4f},{emp:.2f},{score:.6f},{defaulted}"
         )
     (SEED / "credit_score_review_demo.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    print("demo csv rows", len(rows) - 1)
+    print("credit demo csv rows", len(rows) - 1)
+
+    # Second demo score: synthetic churn risk
+    rng2 = random.Random(7)
+    churn_rows = [
+        "customer_id,plan,channel,tenure_months,monthly_spend,support_tickets,"
+        "login_days_30d,nps_proxy,discount_flag,churn_score,churned"
+    ]
+    plans = ["basic", "plus", "pro"]
+    channels = ["organic", "paid", "partner", "referral"]
+    for i in range(700):
+        plan = plans[i % 3]
+        channel = channels[i % 4]
+        tenure = max(1, int(rng2.gauss(18, 10)))
+        spend = max(9.0, rng2.gauss(49, 18))
+        tickets = max(0, int(rng2.gauss(1.4, 1.8)))
+        logins = max(0, min(30, int(rng2.gauss(14, 7))))
+        nps = max(0.0, min(10.0, rng2.gauss(7.2, 2.0)))
+        discount = 1 if rng2.random() < 0.22 else 0
+
+        latent = (
+            0.045 * tickets
+            - 0.03 * logins
+            - 0.012 * tenure
+            - 0.08 * nps
+            + 0.01 * spend
+            - 0.15 * discount
+        )
+        if plan == "basic":
+            latent += 0.12
+        if channel == "paid":
+            latent += 0.07
+
+        score = 1 / (1 + math.exp(-(latent + rng2.gauss(0, 0.4))))
+        score = min(0.98, max(0.02, score))
+        p_churn = min(0.95, max(0.02, 0.12 + 0.72 * score + rng2.gauss(0, 0.05)))
+        churned = 1 if rng2.random() < p_churn else 0
+        churn_rows.append(
+            f"CUS-{i:04d},{plan},{channel},{tenure},{spend:.2f},{tickets},"
+            f"{logins},{nps:.2f},{discount},{score:.6f},{churned}"
+        )
+    (SEED / "churn_score_review_demo.csv").write_text(
+        "\n".join(churn_rows) + "\n", encoding="utf-8"
+    )
+    print("churn demo csv rows", len(churn_rows) - 1)
 
 
 def png(path: Path, w: int, h: int, paint) -> None:

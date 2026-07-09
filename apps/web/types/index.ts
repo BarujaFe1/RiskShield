@@ -42,7 +42,18 @@ export type RiskItem = {
   mitigation: string;
 };
 
+export type ScoreCaseId = "credit_default" | "churn_risk";
+
+export type ScoreCase = {
+  id: ScoreCaseId;
+  name: string;
+  short_label: string;
+  description: string;
+  intended_use: string;
+};
+
 export type EvaluateResponse = {
+  case_id: ScoreCaseId;
   model_name: string;
   threshold: number;
   global_metrics: MetricBundle;
@@ -53,24 +64,34 @@ export type EvaluateResponse = {
   readiness_checklist: string[];
   limitations: string[];
   recommendation: "approve" | "approve_with_conditions" | "reject" | "needs_more_evidence";
+  human_review_required: boolean;
   disclaimer: string;
 };
 
 export type DemoSummary = {
+  case_id: ScoreCaseId;
   name: string;
+  short_label: string;
   description: string;
   rows: number;
   columns: string[];
   outcome_rate: number;
+  subgroups?: Record<string, string[]>;
   segments: string[];
   regions: string[];
   score_min: number;
   score_max: number;
+  score_col: string;
+  outcome_col: string;
   path: string;
+  intended_use: string;
+  prohibited_use: string[];
   notice: string;
+  human_review_required: boolean;
 };
 
 export type ModelCardResponse = {
+  case_id: ScoreCaseId;
   title: string;
   owner: string;
   intended_use: string;
@@ -80,10 +101,12 @@ export type ModelCardResponse = {
   fairness_summary: string;
   limitations: string[];
   monitoring_plan: string[];
+  human_review_required: boolean;
   markdown: string;
 };
 
 export type ApprovalResponse = {
+  case_id: ScoreCaseId;
   decision: string;
   reviewer: string;
   conditions: string[];
@@ -91,4 +114,5 @@ export type ApprovalResponse = {
   audit_id: string;
   message: string;
   traffic_light: "green" | "amber" | "red";
+  human_review_required: boolean;
 };

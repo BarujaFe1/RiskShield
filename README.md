@@ -7,6 +7,7 @@
   <p><strong>A review board for analytical models and score systems: evidence, risk, fairness and responsible approval.</strong></p>
 
   <p>
+    <a href="https://riskshield.vercel.app"><strong>Live Demo</strong></a> •
     <a href="#1-visão-geral--overview">PT-BR / English Overview</a> •
     <a href="#-product-preview">Preview</a> •
     <a href="#-screenshots">Screenshots</a> •
@@ -14,6 +15,12 @@
     <a href="#-arquitetura--architecture">Architecture</a> •
     <a href="#-quick-start--início-rápido">Quick Start</a> •
     <a href="#-autor--author">Author</a>
+  </p>
+
+  <p>
+    <a href="https://riskshield.vercel.app">
+      <img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-riskshield.vercel.app-d4a017?style=for-the-badge" />
+    </a>
   </p>
 
   <p>
@@ -41,7 +48,13 @@ Ele existe porque modelos **não deveriam ir para produção apenas porque têm 
 O projeto foi desenvolvido por **Felipe Alirio Baruja** como peça de portfólio que demonstra avaliação responsável, governança, risco, explicabilidade e comunicação executiva — sem repetir um projeto de data quality e sem virar MLOps completo.
 
 > **Responsible Model Review Notice**  
-> O RiskShield foi criado para revisão humana de sistemas de score com evidências e limites explícitos. Ele **não deve** ser usado para aprovar, reprovar ou decidir automaticamente sobre indivíduos em produção.
+> O RiskShield é um **MVP lab de revisão humana**. Ele documenta evidências e limites explícitos para comitês de risco.  
+> **Revisão humana é obrigatória.** Ele **não automatiza** crédito, lending nem decisões de risco real sobre indivíduos.
+
+### Live Demo
+- **App:** [https://riskshield.vercel.app](https://riskshield.vercel.app)
+- **API:** [https://riskshield-api.vercel.app](https://riskshield-api.vercel.app)
+- **Scores demo:** Credit Default + Customer Churn Risk (sintéticos)
 
 ---
 
@@ -301,7 +314,12 @@ Board decision (traffic light + audit id)
 
 ## 🚀 Quick Start / Início Rápido
 
-### Pré-requisitos
+### Live Demo (produção)
+Abra o board publicado:
+- App: [https://riskshield.vercel.app](https://riskshield.vercel.app)
+- API health: [https://riskshield-api.vercel.app/health](https://riskshield-api.vercel.app/health)
+
+### Pré-requisitos (local)
 - **Node.js** v20 ou superior.
 - **Python** v3.10 ou superior (preferencialmente Python 3.12).
 - **Git**
@@ -333,6 +351,12 @@ npm install
 npm run dev
 ```
 *Frontend ativo em [http://localhost:3000](http://localhost:3000).*
+
+Para apontar o frontend para a API publicada:
+```bash
+set NEXT_PUBLIC_API_URL=https://riskshield-api.vercel.app
+npm run dev
+```
 
 #### 3. (Opcional) Regenerar seed e assets
 ```bash

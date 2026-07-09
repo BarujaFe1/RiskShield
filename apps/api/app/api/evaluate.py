@@ -8,5 +8,9 @@ router = APIRouter(tags=["evaluate"])
 
 @router.post("/evaluate", response_model=EvaluateResponse)
 async def evaluate(body: EvaluateRequest):
-    """Run performance, threshold and subgroup evaluation on the demo dataset."""
-    return evaluate_model(threshold=body.threshold, subgroup=body.subgroup)
+    """Run performance, threshold and subgroup evaluation on a demo score."""
+    return evaluate_model(
+        threshold=body.threshold,
+        subgroup=body.subgroup,
+        case_id=body.case_id,
+    )

@@ -27,7 +27,9 @@ def _ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
     bins = np.linspace(0.0, 1.0, n_bins + 1)
     ece = 0.0
     for i in range(n_bins):
-        mask = (y_prob >= bins[i]) & (y_prob < bins[i + 1] if i < n_bins - 1 else y_prob <= bins[i + 1])
+        mask = (y_prob >= bins[i]) & (
+            y_prob < bins[i + 1] if i < n_bins - 1 else y_prob <= bins[i + 1]
+        )
         if not np.any(mask):
             continue
         conf = float(y_prob[mask].mean())
@@ -77,12 +79,19 @@ def _flag(row_recall: float, global_recall: float, n: int) -> str:
     return "ok"
 
 
-def _subgroups(df: pd.DataFrame, threshold: float, global_recall: float) -> list[SubgroupRow]:
+def _subgroups(
+    df: pd.DataFrame,
+    score_col: str,
+    outcome_col: str,
+    subgroup_cols: list[str],
+    threshold: float,
+    global_recall: float,
+) -> list[SubgroupRow]:
     rows: list[SubgroupRow] = []
-    for col in ("segment", "region"):
+    for col in subgroup_cols:
         for group, part in df.groupby(col):
-            y = part["defaulted"].to_numpy()
-            p = part["model_score"].to_numpy()
+            y = part[outcome_col].to_numpy()
+            p = part[score_col].to_numpy()
             if len(np.unique(y)) < 2:
                 auc = 0.5
             else:
@@ -104,19 +113,14 @@ def _subgroups(df: pd.DataFrame, threshold: float, global_recall: float) -> list
     return rows
 
 
-def _feature_importance(df: pd.DataFrame) -> list[FeatureImportance]:
-    # Simple absolute correlation proxy — transparent for MVP explainability panel.
-    feats = [
-        "income",
-        "debt_ratio",
-        "credit_history_months",
-        "num_late_payments",
-        "utilization",
-        "employment_years",
-    ]
+def _feature_importance(
+    df: pd.DataFrame, score_col: str, feature_cols: list[str]
+) -> list[FeatureImportance]:
     out: list[FeatureImportance] = []
-    for f in feats:
-        corr = float(df[f].corr(df["model_score"]))
+    for f in feature_cols:
+        if f not in df.columns:
+            continue
+        corr = float(df[f].corr(df[score_col]))
         direction = "mixed"
         if corr > 0.05:
             direction = "increases_score"
@@ -133,17 +137,33 @@ def _feature_importance(df: pd.DataFrame) -> list[FeatureImportance]:
     return out
 
 
-def evaluate_model(threshold: float = 0.5, subgroup: str | None = None) -> EvaluateResponse:
-    df = load_demo_frame()
+def evaluate_model(
+    threshold: float = 0.5,
+    subgroup: str | None = None,
+    case_id: str | None = None,
+) -> EvaluateResponse:
+    df, case = load_demo_frame(case_id)
+    score_col = case["score_col"]
+    outcome_col = case["outcome_col"]
+
     if subgroup and "=" in subgroup:
         col, val = subgroup.split("=", 1)
         if col in df.columns:
             df = df[df[col].astype(str) == val].copy()
 
-    y_true = df["defaulted"].to_numpy()
-    y_prob = df["model_score"].to_numpy()
+    y_true = df[outcome_col].to_numpy()
+    y_prob = df[score_col].to_numpy()
     global_metrics = _metrics(y_true, y_prob, threshold)
-    subgroups = _subgroups(load_demo_frame(), threshold, global_metrics.recall)
+
+    full_df, _ = load_demo_frame(case_id)
+    subgroups = _subgroups(
+        full_df,
+        score_col,
+        outcome_col,
+        case["subgroup_cols"],
+        threshold,
+        global_metrics.recall,
+    )
     risk_flags = [s for s in subgroups if s.flag == "risk"]
 
     risk_register = [
@@ -152,21 +172,21 @@ def evaluate_model(threshold: float = 0.5, subgroup: str | None = None) -> Evalu
             title="Average AUC may hide subgroup recall gaps",
             severity="high" if risk_flags else "medium",
             status="open" if risk_flags else "mitigated",
-            mitigation="Require subgroup grid sign-off before production approval.",
+            mitigation="Require subgroup grid sign-off before any pilot discussion.",
         ),
         RiskItem(
             id="RSK-002",
-            title="Threshold choice changes approval volume and false negatives",
+            title="Threshold choice changes volume and false negatives",
             severity="high",
             status="open",
-            mitigation="Document operating point with precision/recall trade-off and business owner.",
+            mitigation="Document operating point with business owner — human decision only.",
         ),
         RiskItem(
             id="RSK-003",
-            title="Synthetic demo is not a production credit model",
+            title="Synthetic demo is not a production risk model",
             severity="critical",
             status="accepted",
-            mitigation="Use only for portfolio demonstration; never for real lending decisions.",
+            mitigation="Portfolio demonstration only; never automate real credit/churn actions.",
         ),
         RiskItem(
             id="RSK-004",
@@ -174,6 +194,13 @@ def evaluate_model(threshold: float = 0.5, subgroup: str | None = None) -> Evalu
             severity="medium",
             status="mitigated",
             mitigation="Label explanations as diagnostic; optional SHAP in later phase.",
+        ),
+        RiskItem(
+            id="RSK-005",
+            title="Human review is mandatory for any go/no-go",
+            severity="critical",
+            status="accepted",
+            mitigation="Board decision required; no automated production gate from this lab.",
         ),
     ]
 
@@ -184,37 +211,39 @@ def evaluate_model(threshold: float = 0.5, subgroup: str | None = None) -> Evalu
     else:
         recommendation = "approve_with_conditions"
 
-    # Keep portfolio-safe default: never auto-greenlight without conditions.
     if recommendation == "approve":
         recommendation = "approve_with_conditions"
 
-    _ = average_precision_score(y_true, y_prob)  # computed for future PR curve extension
+    _ = average_precision_score(y_true, y_prob)
 
     return EvaluateResponse(
-        model_name="demo-credit-score-v0",
+        case_id=case["id"],
+        model_name=f"demo-{case['id']}-v0",
         threshold=threshold,
         global_metrics=global_metrics,
         threshold_curve=_threshold_curve(y_true, y_prob),
         subgroups=subgroups,
-        feature_importance=_feature_importance(load_demo_frame()),
+        feature_importance=_feature_importance(full_df, score_col, case["feature_cols"]),
         risk_register=risk_register,
         readiness_checklist=[
             "Intended use and prohibited use documented",
-            "Threshold operating point reviewed with business owner",
+            "Threshold operating point reviewed with human owner",
             "Subgroup performance grid reviewed",
             "Limitations memo attached to model card",
-            "Residual risk accepted or mitigated",
-            "Kill-switch / rollback owner named (phase 2)",
+            "Residual risk accepted or mitigated by a human reviewer",
+            "No automated credit/risk action enabled from this board",
         ],
         limitations=[
-            "Demo dataset is synthetic and simplified.",
+            "Demo datasets are synthetic and simplified.",
             "Fairness signals are exploratory diagnostics, not legal determinations.",
             "Explainability uses transparent correlation importance in MVP.",
-            "No production scoring API or live monitoring in this phase.",
+            "This lab never automates real credit or risk decisions.",
+            "Human review is mandatory before any pilot discussion.",
         ],
         recommendation=recommendation,  # type: ignore[arg-type]
+        human_review_required=True,
         disclaimer=(
-            "RiskShield is a model review board for responsible analytics. "
-            "It does not authorize automated decisions about real people."
+            "RiskShield is a human review board for responsible analytics. "
+            "It does not authorize automated credit, lending or risk decisions about real people."
         ),
     )
