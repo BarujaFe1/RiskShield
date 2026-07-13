@@ -43,12 +43,19 @@ apps/web: npm run build
 
 ## Still missing / next steps
 
-- Real product screenshots (replace generative placeholders).
+- Real product screenshots (replace generative placeholders) — see `docs/SCREENSHOTS.md`.
 - Optional SHAP / formal fairness metrics (roadmap).
-- Re-publish `gh-pages` after this branch merges if UI changes should hit Live Demo.
+- **Re-publish `gh-pages` after this branch merges** — public Pages still may serve older UI.
 - Vercel API+web pair when daily quota allows.
+- Optional Playwright smoke for threshold → export → decision.
 - Sync numerical metric parity tests between Python and TS engines (spot-check exists; can harden).
 
+## 2026-07-13 continuation
+
+- Decision examples panel; risk register CSV/MD export (UI + API).
+- Shared `recommend()` policy; stronger methodology limits.
+- `docs/PORTFOLIO_HANDOFF.md`, `DEMO_WALKTHROUGH.md`, `CHANGELOG.md`.
+- Supermegaprompt: `C:\dev\prompts_para_port\riskshield-supermegaprompt-portfolio.md`
 ## Remaining risks
 
 - Dual-engine drift if rules change in only one place.
