@@ -24,16 +24,23 @@ async def methodology():
         },
         "fairness_notes": [
             "Subgroup gaps are diagnostic signals, not automatic bias verdicts.",
+            "Fairness here is not certification, audit evidence or a legal finding.",
             "Always document intended use, prohibited use and residual risk.",
             "Do not approve a model solely because the global AUC looks strong.",
         ],
+        "explainability_notes": [
+            "MVP importance = absolute correlation with the score.",
+            "Correlation is not causation and is not a substitute for SHAP or domain review.",
+        ],
         "limitations": [
-            "MVP uses a synthetic credit-like demo; real deployments need domain review.",
-            "SHAP is optional and not required for the core approval board.",
-            "This product is a review board, not a full MLOps platform.",
+            "MVP uses synthetic score cases; not production portfolios.",
+            "SHAP / formal fairness metrics are roadmap — not claimed in this lab.",
+            "This product is a human review board lab, not a full MLOps or GRC platform.",
+            "Engine recommendations never replace a human board decision.",
         ],
         "disclaimer": (
             "RiskShield supports responsible model review. It does not replace "
-            "legal, compliance or domain-expert sign-off."
+            "legal, compliance or domain-expert sign-off, and never automates "
+            "real credit or risk decisions."
         ),
     }

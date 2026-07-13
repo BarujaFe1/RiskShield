@@ -21,6 +21,7 @@ from app.models.schemas import (
     ThresholdPoint,
 )
 from app.services.demo_data import load_demo_frame
+from app.services.recommendation import recommend
 
 
 def _ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
@@ -204,17 +205,13 @@ def evaluate_model(
         ),
     ]
 
-    if risk_flags or global_metrics.ece > 0.08:
-        recommendation = "approve_with_conditions"
-    elif global_metrics.auc_roc < 0.65:
-        recommendation = "reject"
-    else:
-        recommendation = "approve_with_conditions"
+    recommendation = recommend(
+        auc_roc=global_metrics.auc_roc,
+        ece=global_metrics.ece,
+        risk_flag_count=len(risk_flags),
+    )
 
-    if recommendation == "approve":
-        recommendation = "approve_with_conditions"
-
-    _ = average_precision_score(y_true, y_prob)
+    pr_auc = float(average_precision_score(y_true, y_prob))
 
     return EvaluateResponse(
         case_id=case["id"],
@@ -232,13 +229,16 @@ def evaluate_model(
             "Limitations memo attached to model card",
             "Residual risk accepted or mitigated by a human reviewer",
             "No automated credit/risk action enabled from this board",
+            f"PR-AUC diagnostic recorded ({pr_auc:.3f}) — ranking quality under class imbalance",
         ],
         limitations=[
-            "Demo datasets are synthetic and simplified.",
-            "Fairness signals are exploratory diagnostics, not legal determinations.",
-            "Explainability uses transparent correlation importance in MVP.",
-            "This lab never automates real credit or risk decisions.",
-            "Human review is mandatory before any pilot discussion.",
+            "Demo datasets are synthetic and simplified — not production portfolios.",
+            "Fairness is diagnostic only: flags are exploratory signals, not legal certification or bias verdicts.",
+            "Explainability is correlational (absolute correlation with the score) — not SHAP, not causal attribution.",
+            "Engine suggestions are lab heuristics (AUC floor / ECE watch / subgroup risk flags), not compliance gates.",
+            "This lab never automates real credit, lending or risk decisions about people.",
+            "Human review is mandatory before any pilot discussion; residual risk needs a named owner.",
+            "Exporting the risk register produces a lab artifact — not a production control-plane record.",
         ],
         recommendation=recommendation,  # type: ignore[arg-type]
         human_review_required=True,

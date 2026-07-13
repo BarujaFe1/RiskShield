@@ -3,6 +3,8 @@
  * Keeps the board usable without a Python API (human-review lab only).
  */
 
+import { recommend } from "./recommend";
+
 export type ScoreCaseId = "credit_default" | "churn_risk";
 
 export type MetricBundle = {
@@ -156,49 +158,61 @@ export function listCases() {
   }));
 }
 
-export function generateRows(caseId: ScoreCaseId): DemoRow[] {
-  if (caseId === "credit_default") {
-    const rand = mulberry32(42);
-    const segments = ["retail", "sme", "payroll"];
-    const regions = ["north", "south", "east", "west"];
-    const rows: DemoRow[] = [];
-    for (let i = 0; i < 800; i++) {
-      const segment = segments[i % 3];
-      const region = regions[i % 4];
-      const income = Math.max(1200, gauss(rand, 5200, 1800));
-      const debt_ratio = clamp(gauss(rand, 0.34, 0.14), 0.05, 0.95);
-      const history = Math.max(3, Math.round(gauss(rand, 48, 22)));
-      const late = Math.max(0, Math.round(gauss(rand, 1.2, 1.6)));
-      const util = clamp(gauss(rand, 0.42, 0.2), 0.02, 0.99);
-      const emp = Math.max(0, gauss(rand, 5.5, 3.2));
-      let latent =
-        0.35 * debt_ratio +
-        0.25 * util +
-        0.08 * late -
-        0.00003 * income -
-        0.004 * history -
-        0.015 * emp;
-      if (segment === "retail") latent += 0.08;
-      if (region === "east") latent += 0.05;
-      const score = clamp(sigmoid((latent - 0.12) * 4.2 + gauss(rand, 0, 0.35)), 0.02, 0.98);
-      const p = clamp(0.15 + 0.7 * score + gauss(rand, 0, 0.05), 0.02, 0.95);
-      rows.push({
-        applicant_id: `APP-${String(i).padStart(4, "0")}`,
-        segment,
-        region,
-        income: Number(income.toFixed(2)),
-        debt_ratio: Number(debt_ratio.toFixed(4)),
-        credit_history_months: history,
-        num_late_payments: late,
-        utilization: Number(util.toFixed(4)),
-        employment_years: Number(emp.toFixed(2)),
-        model_score: Number(score.toFixed(6)),
-        defaulted: rand() < p ? 1 : 0,
-      });
-    }
-    return rows;
-  }
+const ROW_CACHE: Partial<Record<ScoreCaseId, DemoRow[]>> = {};
 
+export function generateRows(caseId: ScoreCaseId): DemoRow[] {
+  const cached = ROW_CACHE[caseId];
+  if (cached) return cached;
+
+  const rows =
+    caseId === "credit_default" ? buildCreditRows() : buildChurnRows();
+  ROW_CACHE[caseId] = rows;
+  return rows;
+}
+
+function buildCreditRows(): DemoRow[] {
+  const rand = mulberry32(42);
+  const segments = ["retail", "sme", "payroll"];
+  const regions = ["north", "south", "east", "west"];
+  const rows: DemoRow[] = [];
+  for (let i = 0; i < 800; i++) {
+    const segment = segments[i % 3];
+    const region = regions[i % 4];
+    const income = Math.max(1200, gauss(rand, 5200, 1800));
+    const debt_ratio = clamp(gauss(rand, 0.34, 0.14), 0.05, 0.95);
+    const history = Math.max(3, Math.round(gauss(rand, 48, 22)));
+    const late = Math.max(0, Math.round(gauss(rand, 1.2, 1.6)));
+    const util = clamp(gauss(rand, 0.42, 0.2), 0.02, 0.99);
+    const emp = Math.max(0, gauss(rand, 5.5, 3.2));
+    let latent =
+      0.35 * debt_ratio +
+      0.25 * util +
+      0.08 * late -
+      0.00003 * income -
+      0.004 * history -
+      0.015 * emp;
+    if (segment === "retail") latent += 0.08;
+    if (region === "east") latent += 0.05;
+    const score = clamp(sigmoid((latent - 0.12) * 4.2 + gauss(rand, 0, 0.35)), 0.02, 0.98);
+    const p = clamp(0.15 + 0.7 * score + gauss(rand, 0, 0.05), 0.02, 0.95);
+    rows.push({
+      applicant_id: `APP-${String(i).padStart(4, "0")}`,
+      segment,
+      region,
+      income: Number(income.toFixed(2)),
+      debt_ratio: Number(debt_ratio.toFixed(4)),
+      credit_history_months: history,
+      num_late_payments: late,
+      utilization: Number(util.toFixed(4)),
+      employment_years: Number(emp.toFixed(2)),
+      model_score: Number(score.toFixed(6)),
+      defaulted: rand() < p ? 1 : 0,
+    });
+  }
+  return rows;
+}
+
+function buildChurnRows(): DemoRow[] {
   const rand = mulberry32(7);
   const plans = ["basic", "plus", "pro"];
   const channels = ["organic", "paid", "partner", "referral"];
@@ -459,6 +473,12 @@ export function evaluateLocal(caseId: ScoreCaseId, threshold = 0.5) {
     },
   ];
 
+  const recommendation = recommend({
+    aucRoc: global_metrics.auc_roc,
+    ece: global_metrics.ece,
+    riskFlagCount: risk_flags.length,
+  });
+
   return {
     case_id: cfg.id,
     model_name: `demo-${cfg.id}-v0`,
@@ -477,13 +497,15 @@ export function evaluateLocal(caseId: ScoreCaseId, threshold = 0.5) {
       "No automated credit/risk action enabled from this board",
     ],
     limitations: [
-      "Demo datasets are synthetic and simplified.",
-      "Fairness signals are exploratory diagnostics, not legal determinations.",
-      "Explainability uses transparent correlation importance in MVP.",
-      "This lab never automates real credit or risk decisions.",
-      "Human review is mandatory before any pilot discussion.",
+      "Demo datasets are synthetic and simplified — not production portfolios.",
+      "Fairness is diagnostic only: flags are exploratory signals, not legal certification or bias verdicts.",
+      "Explainability is correlational (absolute correlation with the score) — not SHAP, not causal attribution.",
+      "Engine suggestions are lab heuristics (AUC floor / ECE watch / subgroup risk flags), not compliance gates.",
+      "This lab never automates real credit, lending or risk decisions about people.",
+      "Human review is mandatory before any pilot discussion; residual risk needs a named owner.",
+      "Exporting the risk register produces a lab artifact — not a production control-plane record.",
     ],
-    recommendation: "approve_with_conditions" as const,
+    recommendation,
     human_review_required: true as const,
     disclaimer:
       "RiskShield is a human review board for responsible analytics. It does not authorize automated credit, lending or risk decisions about real people.",

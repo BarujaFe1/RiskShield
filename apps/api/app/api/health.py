@@ -11,6 +11,7 @@ async def health():
         "version": "0.1.0",
         "notice": (
             "Models should not go to production only because average metrics look good. "
-            "Review thresholds, subgroups, limitations and approval evidence."
+            "Human review is mandatory: thresholds, subgroups, limitations and approval evidence. "
+            "This API never automates real credit or risk decisions."
         ),
     }
