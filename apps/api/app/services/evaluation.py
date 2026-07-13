@@ -205,16 +205,17 @@ def evaluate_model(
     ]
 
     if risk_flags or global_metrics.ece > 0.08:
-        recommendation = "approve_with_conditions"
+        recommendation = "needs_more_evidence"
     elif global_metrics.auc_roc < 0.65:
         recommendation = "reject"
     else:
         recommendation = "approve_with_conditions"
 
+    # Never plain "approve": this lab always requires human residual-risk ownership.
     if recommendation == "approve":
         recommendation = "approve_with_conditions"
 
-    _ = average_precision_score(y_true, y_prob)
+    pr_auc = float(average_precision_score(y_true, y_prob))
 
     return EvaluateResponse(
         case_id=case["id"],
@@ -232,6 +233,7 @@ def evaluate_model(
             "Limitations memo attached to model card",
             "Residual risk accepted or mitigated by a human reviewer",
             "No automated credit/risk action enabled from this board",
+            f"PR-AUC diagnostic recorded ({pr_auc:.3f}) — ranking quality under class imbalance",
         ],
         limitations=[
             "Demo datasets are synthetic and simplified.",
@@ -239,6 +241,7 @@ def evaluate_model(
             "Explainability uses transparent correlation importance in MVP.",
             "This lab never automates real credit or risk decisions.",
             "Human review is mandatory before any pilot discussion.",
+            "Subgroup flags are not a fairness certification or regulatory finding.",
         ],
         recommendation=recommendation,  # type: ignore[arg-type]
         human_review_required=True,

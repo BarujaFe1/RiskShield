@@ -55,6 +55,8 @@ def test_evaluate_default_threshold():
         "reject",
         "needs_more_evidence",
     }
+    # Lab policy: never treat plain approve as the default ship signal in tests of happy path
+    assert "Human review" in body["disclaimer"] or "does not authorize" in body["disclaimer"]
 
 
 def test_evaluate_churn():

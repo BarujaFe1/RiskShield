@@ -1,0 +1,15 @@
+{
+  "name": "riskshield",
+  "private": true,
+  "description": "RiskShield Model Board monorepo helpers",
+  "scripts": {
+    "web:install": "npm --prefix apps/web install",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build",
+    "web:lint": "npm --prefix apps/web run lint",
+    "web:typecheck": "npm --prefix apps/web run typecheck",
+    "web:test": "npm --prefix apps/web run test",
+    "api:test": "cd apps/api && .venv/Scripts/python -m pytest -q",
+    "seed": "python scripts/generate_assets_and_seed.py"
+  }
+}
