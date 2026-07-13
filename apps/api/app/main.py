@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import approve, demo, evaluate, health, methodology, model_card
+from app.api import approve, demo, evaluate, health, methodology, model_card, risk_export
 
 app = FastAPI(
     title="RiskShield Model Board API",
@@ -33,4 +33,5 @@ app.include_router(demo.router, prefix="/api")
 app.include_router(evaluate.router, prefix="/api")
 app.include_router(model_card.router, prefix="/api")
 app.include_router(approve.router, prefix="/api")
+app.include_router(risk_export.router, prefix="/api")
 app.include_router(methodology.router, prefix="/api")

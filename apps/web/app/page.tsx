@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { ThresholdChart } from "@/components/ThresholdChart";
 import {
   fetchCases,
@@ -10,6 +10,15 @@ import {
   runEvaluate,
   submitApproval,
 } from "@/lib/api";
+import {
+  DECISION_EXAMPLES,
+  examplesForRecommendation,
+} from "@/lib/decision-examples";
+import {
+  downloadTextFile,
+  riskRegisterToCsv,
+  riskRegisterToMarkdown,
+} from "@/lib/risk-export";
 import type {
   ApprovalResponse,
   DemoSummary,
@@ -118,8 +127,42 @@ export default function HomePage() {
     });
   }
 
+  function exportRiskRegister(format: "csv" | "md") {
+    if (!evalRes) return;
+    const meta = {
+      caseId: evalRes.case_id,
+      modelName: evalRes.model_name,
+      threshold: evalRes.threshold,
+    };
+    if (format === "csv") {
+      downloadTextFile(
+        `risk-register-${evalRes.case_id}.csv`,
+        riskRegisterToCsv(evalRes.risk_register, meta),
+        "text/csv;charset=utf-8",
+      );
+      return;
+    }
+    downloadTextFile(
+      `risk-register-${evalRes.case_id}.md`,
+      riskRegisterToMarkdown(evalRes.risk_register, meta),
+      "text/markdown;charset=utf-8",
+    );
+  }
+
   const m = evalRes?.global_metrics;
   const riskCount = evalRes?.subgroups.filter((s) => s.flag === "risk").length ?? 0;
+  const decisionExamples = useMemo(() => {
+    if (!evalRes || !m) {
+      return DECISION_EXAMPLES.filter((e) =>
+        ["subgroup_gap", "missing_docs"].includes(e.id),
+      );
+    }
+    return examplesForRecommendation(evalRes.recommendation, {
+      riskFlags: riskCount,
+      ece: m.ece,
+      auc: m.auc_roc,
+    });
+  }, [evalRes, m, riskCount]);
 
   return (
     <main>
@@ -133,6 +176,8 @@ export default function HomePage() {
           <a href="#cases">Scores</a>
           <a href="#scorecard">Scorecard</a>
           <a href="#subgroups">Subgroups</a>
+          <a href="#risk-register">Risk register</a>
+          <a href="#decision-examples">Decision examples</a>
           <a href="#limitations">Limitations</a>
           <a href="#approval">Approval</a>
         </nav>
@@ -153,8 +198,9 @@ export default function HomePage() {
           <strong>Responsible Model Review Notice:</strong> este Live Demo usa
           scores sintéticos. A revisão humana é obrigatória. O RiskShield{" "}
           <strong>não automatiza</strong> crédito, lending nem ações de risco
-          sobre pessoas reais. Flags de fairness são diagnósticos, não certificação
-          legal.
+          sobre pessoas reais. Fairness é <strong>diagnóstico</strong>, não
+          certificação. Explainability é <strong>correlacional</strong>, não
+          causal / SHAP.
         </div>
         <p className="muted" style={{ fontSize: "0.85rem" }}>
           Engine: <code>{getApiUrl()}</code> ·{" "}
@@ -193,6 +239,8 @@ export default function HomePage() {
           <h2>Demo scores (synthetic)</h2>
           <p className="muted" style={{ marginBottom: "0.85rem" }}>
             Escolha um dos 2 scores sintéticos. Nenhum usa dados pessoais reais.
+            Cada caso existe para treinar o hábito de board — não para certificar
+            um modelo de produção.
           </p>
           <div className="grid">
             {(cases.length
@@ -228,6 +276,11 @@ export default function HomePage() {
                 </span>
               </button>
             ))}
+          </div>
+          <div className="notice" style={{ marginTop: "1rem" }} role="note">
+            <strong>Methodological bounds:</strong> AUC/threshold are operating-point
+            tools; subgroup flags are diagnostics; importance is correlation with the
+            score. Reject / needs-more-evidence paths are first-class outcomes.
           </div>
         </section>
 
@@ -310,7 +363,8 @@ export default function HomePage() {
           </div>
           <p className="muted" style={{ marginTop: "0.75rem" }}>
             Métricas dependem do threshold. AUC resume ranking; precision/recall/F1
-            descrevem o ponto de operação escolhido por humanos.
+            descrevem o ponto de operação escolhido por humanos. ECE é sinal de
+            calibração — não SLA de produção.
           </p>
         </section>
 
@@ -328,7 +382,8 @@ export default function HomePage() {
           <p className="muted" style={{ marginBottom: "0.75rem" }}>
             Flags <code>ok</code> / <code>watch</code> / <code>risk</code> are{" "}
             <strong>diagnostic</strong> gaps vs global recall — not a legal bias
-            verdict. Risk flags open: <strong>{riskCount}</strong>.
+            verdict and not fairness certification. Risk flags open:{" "}
+            <strong>{riskCount}</strong>.
           </p>
           <div className="table-wrap">
             <table>
@@ -393,8 +448,28 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="panel">
+        <section className="panel" id="risk-register">
           <h2>Risk register</h2>
+          <p className="muted" style={{ marginBottom: "0.75rem" }}>
+            Lab artifact for board discussion. Export is for demos and handoffs —
+            not a production control plane.
+          </p>
+          <div className="controls" style={{ marginBottom: "0.85rem" }}>
+            <button
+              type="button"
+              disabled={!evalRes}
+              onClick={() => exportRiskRegister("csv")}
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              disabled={!evalRes}
+              onClick={() => exportRiskRegister("md")}
+            >
+              Export Markdown
+            </button>
+          </div>
           <div className="table-wrap">
             <table>
               <thead>
@@ -421,8 +496,44 @@ export default function HomePage() {
           </div>
         </section>
 
+        <section className="panel" id="decision-examples">
+          <h2>Decision examples (reject / more evidence)</h2>
+          <p className="muted" style={{ marginBottom: "0.85rem" }}>
+            Exemplos curados para entrevista: aprovação sem evidência suficiente
+            não é o único caminho. Estes casos ensinam o board a dizer{" "}
+            <strong>reject</strong> ou <strong>needs more evidence</strong>.
+          </p>
+          <div className="example-grid">
+            {decisionExamples.map((ex) => (
+              <article key={ex.id} className="example-card">
+                <h3>{ex.titlePt}</h3>
+                <p className="muted">
+                  <strong>Trigger:</strong> {ex.triggerPt}
+                </p>
+                <p>{ex.rationalePt}</p>
+                <p className="muted" style={{ fontSize: "0.85rem" }}>
+                  Suggested: <code>{ex.suggestedDecision}</code>
+                </p>
+                <ul className="clean">
+                  {ex.evidenceChecklistPt.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <p className="muted" style={{ fontSize: "0.82rem", marginTop: "0.65rem" }}>
+                  {ex.notAClaimPt}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <section className="panel" id="limitations">
           <h2>Limitations memo</h2>
+          <div className="notice" role="note" style={{ marginBottom: "0.85rem" }}>
+            <strong>Honest scope:</strong> lab / MVP de revisão humana. Não é
+            plataforma enterprise de MRM, não certifica fairness e não substitui
+            compliance.
+          </div>
           <ul className="clean">
             {(evalRes?.limitations ?? [
               "Load a score case to see evaluation limitations.",
@@ -476,7 +587,8 @@ export default function HomePage() {
           </p>
           <p className="muted">
             A suggestion is not a production gate. Choose a human board decision
-            below. Plain “approve” is intentionally unavailable in this lab.
+            below. Plain “approve” is intentionally unavailable in this lab —
+            including when metrics look strong.
           </p>
           <ul className="clean">
             {(evalRes?.readiness_checklist ?? []).map((item) => (

@@ -3,6 +3,8 @@
  * Keeps the board usable without a Python API (human-review lab only).
  */
 
+import { recommend } from "./recommend";
+
 export type ScoreCaseId = "credit_default" | "churn_risk";
 
 export type MetricBundle = {
@@ -471,16 +473,11 @@ export function evaluateLocal(caseId: ScoreCaseId, threshold = 0.5) {
     },
   ];
 
-  let recommendation:
-    | "approve"
-    | "approve_with_conditions"
-    | "reject"
-    | "needs_more_evidence" = "approve_with_conditions";
-  if (global_metrics.auc_roc < 0.65) {
-    recommendation = "reject";
-  } else if (risk_flags.length > 0 || global_metrics.ece > 0.08) {
-    recommendation = "needs_more_evidence";
-  }
+  const recommendation = recommend({
+    aucRoc: global_metrics.auc_roc,
+    ece: global_metrics.ece,
+    riskFlagCount: risk_flags.length,
+  });
 
   return {
     case_id: cfg.id,
@@ -500,12 +497,13 @@ export function evaluateLocal(caseId: ScoreCaseId, threshold = 0.5) {
       "No automated credit/risk action enabled from this board",
     ],
     limitations: [
-      "Demo datasets are synthetic and simplified.",
-      "Fairness signals are exploratory diagnostics, not legal determinations.",
-      "Explainability uses transparent correlation importance in MVP.",
-      "This lab never automates real credit or risk decisions.",
-      "Human review is mandatory before any pilot discussion.",
-      "Subgroup flags are not a fairness certification or regulatory finding.",
+      "Demo datasets are synthetic and simplified — not production portfolios.",
+      "Fairness is diagnostic only: flags are exploratory signals, not legal certification or bias verdicts.",
+      "Explainability is correlational (absolute correlation with the score) — not SHAP, not causal attribution.",
+      "Engine suggestions are lab heuristics (AUC floor / ECE watch / subgroup risk flags), not compliance gates.",
+      "This lab never automates real credit, lending or risk decisions about people.",
+      "Human review is mandatory before any pilot discussion; residual risk needs a named owner.",
+      "Exporting the risk register produces a lab artifact — not a production control-plane record.",
     ],
     recommendation,
     human_review_required: true as const,

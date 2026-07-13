@@ -94,3 +94,40 @@ def test_approval_flow():
     assert body["traffic_light"] == "amber"
     assert body["audit_id"].startswith("RSB-")
     assert body["human_review_required"] is True
+
+
+def test_recommendation_policy_never_plain_approve():
+    from app.services.recommendation import recommend
+
+    assert recommend(auc_roc=0.9, ece=0.01, risk_flag_count=0) == "approve_with_conditions"
+    assert recommend(auc_roc=0.6, ece=0.01, risk_flag_count=0) == "reject"
+    assert recommend(auc_roc=0.8, ece=0.01, risk_flag_count=2) == "needs_more_evidence"
+    assert recommend(auc_roc=0.8, ece=0.09, risk_flag_count=0) == "needs_more_evidence"
+
+
+def test_risk_register_export_csv():
+    res = client.get("/api/risk-register/export?case_id=credit_default&threshold=0.5&format=csv")
+    assert res.status_code == 200
+    assert "text/csv" in res.headers["content-type"]
+    text = res.text
+    assert "case_id,model_name,threshold" in text
+    assert "RSK-" in text
+    assert "credit_default" in text
+
+
+def test_risk_register_export_markdown():
+    res = client.get("/api/risk-register/export?case_id=churn_risk&format=md")
+    assert res.status_code == 200
+    text = res.text
+    assert "Risk register export" in text
+    assert "Human review required" in text
+    assert "churn_risk" in text
+
+
+def test_methodology_limits_are_explicit():
+    res = client.get("/api/methodology")
+    assert res.status_code == 200
+    body = res.json()
+    assert "explainability_notes" in body
+    joined = " ".join(body["limitations"] + body["fairness_notes"]).lower()
+    assert "certification" in joined or "diagnostic" in joined
