@@ -36,6 +36,16 @@ This document exists so RiskShield is **not** misread as an automated model appr
 - Demo cases are **synthetic**.
 - Not suitable for real credit underwriting or real retention penalties.
 
+## Risk register export
+
+- CSV/Markdown exports are **lab artifacts** for demos and handoffs.
+- They are **not** production control-plane records or compliance evidence packs.
+
+## Engine suggestions
+
+- Lab heuristics: AUC floor (~0.65), ECE watch (~0.08), subgroup `risk` flags.
+- Suggestions never replace a human board decision.
+
 ## What this project demonstrates instead
 
 - Model risk thinking beyond average AUC

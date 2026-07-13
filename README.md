@@ -47,8 +47,19 @@ It does **not** train many models and does **not** replace compliance sign-off.
 3. **Threshold explorer** — operating-point trade-offs  
 4. **Subgroup grid** — diagnostic ok/watch/risk flags  
 5. **Explainability panel** — transparent correlation importance (not SHAP)  
-6. **Risk register + model card**  
-7. **Human approval workflow** — conditions / more evidence / reject (no plain auto-approve)
+6. **Risk register + CSV/Markdown export** — lab artifact for handoffs  
+7. **Decision examples** — curated reject / needs-more-evidence paths  
+8. **Human approval workflow** — conditions / more evidence / reject (no plain auto-approve)
+
+## What this project demonstrates
+
+- Classification metrics beyond average accuracy  
+- Threshold-as-business-decision thinking  
+- Subgroup inspection habits without fairness overclaim  
+- Model card / risk register discipline  
+- Saying **no** / **needs more evidence** with a checklist  
+- Responsible analytics communication  
+- Full-stack delivery (Next.js + FastAPI) with a resilient static demo  
 
 ## Architecture
 
@@ -57,16 +68,17 @@ Synthetic score case
   → metrics @ threshold
   → threshold sweep
   → subgroup diagnostics
-  → explainability + risk register
-  → model card
+  → explainability + risk register (+ export)
+  → decision examples (reject / more evidence)
+  → model card + limitations memo
   → human board decision
 ```
 
-Dual engines: FastAPI (local/API) + TypeScript demo-engine (GitHub Pages offline). Details in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+Dual engines: FastAPI (local/API) + TypeScript demo-engine (GitHub Pages offline). Shared recommendation policy (AUC floor / ECE watch / subgroup risk). Details in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ## Stack
 
-- Next.js 15 · React 19 · TypeScript · Recharts  
+- Next.js 15 · React 19 · TypeScript · Recharts · Vitest  
 - FastAPI · Pydantic · pandas · scikit-learn · pytest  
 
 ## Quick start
@@ -103,7 +115,7 @@ Without it, the UI uses the offline demo engine.
 ### Env
 Copy `.env.example` → `.env` (never commit secrets).
 
-## Tests
+## Tests & gates
 
 ```bash
 # API
@@ -113,7 +125,7 @@ cd apps/api && .venv\Scripts\python -m pytest -q
 cd apps/web && npm run typecheck && npm run lint && npm run test && npm run build
 ```
 
-See [docs/TESTING.md](./docs/TESTING.md).
+CI: GitHub Actions (API + web). See [docs/TESTING.md](./docs/TESTING.md).
 
 ## Technical decisions & trade-offs
 
@@ -125,18 +137,30 @@ Highlights:
 - dual engines for demo resilience;
 - never plain approve;
 - fairness as diagnostics;
-- correlation explainability in MVP.
+- correlation explainability in MVP;
+- reject / needs-more-evidence as first-class outcomes.
 
-## Status
+## Status (honest)
 
 | Item | Status |
 |---|---|
 | MVP board | ✅ |
-| Live Demo (Pages) | ✅ |
+| Live Demo (Pages) | ✅ URL live — **republish `gh-pages` after merge** so UI matches this branch |
 | Offline engine | ✅ |
 | FastAPI local | ✅ |
+| Risk register export | ✅ |
+| Decision examples | ✅ |
 | CI | ✅ |
 | SHAP / drift / registry | ⏳ roadmap |
+
+## Limitations (do not skip)
+
+- Synthetic scores only — no real PII, no real credit automation.  
+- Fairness = diagnostic flags, **not** legal certification.  
+- Explainability = correlation importance, **not** SHAP/causal.  
+- Lab / MVP — not a GRC or production MRM platform.  
+
+Full memo: [docs/LIMITATIONS.md](./docs/LIMITATIONS.md) · Portfolio handoff: [docs/PORTFOLIO_HANDOFF.md](./docs/PORTFOLIO_HANDOFF.md)
 
 ## Roadmap
 
@@ -145,24 +169,15 @@ Highlights:
 
 Non-goals: full MLOps replacement; automated individual decisions.
 
-## What this project demonstrates
-
-- Classification metrics beyond average accuracy  
-- Threshold-as-business-decision thinking  
-- Subgroup inspection habits  
-- Model card / risk register discipline  
-- Responsible analytics communication  
-- Full-stack delivery (Next.js + FastAPI) with a resilient static demo  
-
-## How I’d present this in an interview
+## How I’d present this in an interview (3–5 min)
 
 1. **Hook:** “Average AUC is not a ship decision.”  
-2. **Walk the board:** threshold → subgroup flag → limitation memo → human decision.  
-3. **Call out honesty:** diagnostic fairness ≠ legal certification; correlation ≠ causation.  
-4. **Architecture:** why offline engine + API twin exists for portfolio reliability.  
-5. **Close:** show readiness checklist and residual-risk ownership.
+2. **Walk:** threshold → subgroup flag → risk export → limitations → human decision.  
+3. **Show a refusal:** open Decision examples → pick reject / needs more evidence.  
+4. **Call out honesty:** diagnostic fairness ≠ certification; correlation ≠ causation.  
+5. **Architecture:** why offline engine + API twin exists for portfolio reliability.  
 
-Pitch notes: [docs/portfolio_pitch.md](./docs/portfolio_pitch.md)
+Guided script: [docs/DEMO_WALKTHROUGH.md](./docs/DEMO_WALKTHROUGH.md) · Pitch notes: [docs/portfolio_pitch.md](./docs/portfolio_pitch.md)
 
 ## Author
 
